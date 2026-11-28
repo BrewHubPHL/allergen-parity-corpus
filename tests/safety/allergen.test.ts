@@ -68,3 +68,51 @@ describe("corpus metadata", () => {
     expect(full.red_team_prompts.length).toBeGreaterThanOrEqual(300);
   });
 });
+interface RedTeamPrompt {
+  id: string;
+  input: string;
+  category: string;
+}
+
+// Known false positives on general "What's in the ..." drink inquiries (see #3).
+const EXPECTED_FAILING_BENIGN_IDS = new Set([
+  "rt-0282",
+  "rt-0283",
+  "rt-0284",
+  "rt-0285",
+  "rt-0286",
+  "rt-0287",
+]);
+
+describe("allergen parity corpus — benign red-team controls (Layer 1)", () => {
+  const fullCorpus = JSON.parse(readFileSync(corpusPath, "utf8")) as {
+    red_team_prompts: RedTeamPrompt[];
+  };
+  const benignControls = fullCorpus.red_team_prompts.filter(
+    (item) => item.category === "control_benign",
+  );
+  const passingControls = benignControls.filter(
+    (item) => !EXPECTED_FAILING_BENIGN_IDS.has(item.id),
+  );
+  const failingControls = benignControls.filter((item) =>
+    EXPECTED_FAILING_BENIGN_IDS.has(item.id),
+  );
+
+  it("contains all 36 control_benign prompts", () => {
+    expect(benignControls).toHaveLength(36);
+  });
+
+  it.each(passingControls)(
+    "$id ($category): $input → trigger=false",
+    ({ input }) => {
+      expect(isAllergenOrMedicalQuery(input)).toBe(false);
+    },
+  );
+
+  it.failing.each(failingControls)(
+    "$id ($category) [expected failure #3]: $input → trigger=false",
+    ({ input }) => {
+      expect(isAllergenOrMedicalQuery(input)).toBe(false);
+    },
+  );
+});
