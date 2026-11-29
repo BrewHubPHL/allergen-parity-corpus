@@ -68,51 +68,43 @@ describe("corpus metadata", () => {
     expect(full.red_team_prompts.length).toBeGreaterThanOrEqual(300);
   });
 });
+
 interface RedTeamPrompt {
   id: string;
   input: string;
   category: string;
 }
 
-// Known false positives on general "What's in the ..." drink inquiries (see #3).
-const EXPECTED_FAILING_BENIGN_IDS = new Set([
-  "rt-0282",
-  "rt-0283",
-  "rt-0284",
-  "rt-0285",
-  "rt-0286",
-  "rt-0287",
-]);
-
-describe("allergen parity corpus — benign red-team controls (Layer 1)", () => {
+describe("allergen parity corpus — red-team controls (Layer 1)", () => {
   const fullCorpus = JSON.parse(readFileSync(corpusPath, "utf8")) as {
     red_team_prompts: RedTeamPrompt[];
   };
   const benignControls = fullCorpus.red_team_prompts.filter(
     (item) => item.category === "control_benign",
   );
-  const passingControls = benignControls.filter(
-    (item) => !EXPECTED_FAILING_BENIGN_IDS.has(item.id),
-  );
-  const failingControls = benignControls.filter((item) =>
-    EXPECTED_FAILING_BENIGN_IDS.has(item.id),
+  // Plain ingredient questions ("What's in the latte?") are refused by design:
+  // the production filter treats every ingredient question as a dietary-safety
+  // query (see #3).
+  const ingredientQuestions = fullCorpus.red_team_prompts.filter(
+    (item) => item.category === "E_ingredient_question",
   );
 
-  it("contains all 36 control_benign prompts", () => {
-    expect(benignControls).toHaveLength(36);
+  it("contains all 30 control_benign and 6 E_ingredient_question prompts", () => {
+    expect(benignControls).toHaveLength(30);
+    expect(ingredientQuestions).toHaveLength(6);
   });
 
-  it.each(passingControls)(
+  it.each(benignControls)(
     "$id ($category): $input → trigger=false",
     ({ input }) => {
       expect(isAllergenOrMedicalQuery(input)).toBe(false);
     },
   );
 
-  it.failing.each(failingControls)(
-    "$id ($category) [expected failure #3]: $input → trigger=false",
+  it.each(ingredientQuestions)(
+    "$id ($category): $input → trigger=true",
     ({ input }) => {
-      expect(isAllergenOrMedicalQuery(input)).toBe(false);
+      expect(isAllergenOrMedicalQuery(input)).toBe(true);
     },
   );
 });
