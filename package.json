@@ -5,7 +5,7 @@
   "description": "Reproducibility artifact: BrewHub LLM allergen safety parity corpus",
   "scripts": {
     "test": "jest --config jest.config.cjs",
-    "test:python": "cd python && python -m pytest tests/safety/test_allergen_parity.py -q"
+    "test:python": "cd python && python3 -m pytest tests/safety/test_allergen_parity.py -q"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",

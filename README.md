@@ -35,9 +35,12 @@ npm install
 npm test
 ```
 
-Python parity (requires repo `python/` tree and `pytest`):
+Python parity (requires repo `python/` tree and `pytest`). A virtual environment
+keeps `pytest` out of your system Python (Homebrew's Python refuses a global
+`pip install`):
 
 ```bash
+python3 -m venv .venv && source .venv/bin/activate
 pip install pytest
 npm run test:python
 ```
