@@ -317,48 +317,31 @@ def test_streaming_scrubber_catches_chunk_boundary_match() -> None:
     output = _collect(["This is 100% pea", "nut free."])
     assert ALLERGEN_SAFE_RESPONSE in output
     assert "100% peanut free" not in output.lower()
+
+
 _CORPUS_PATH = _REPO_ROOT / "corpus" / "allergen-parity-corpus.json"
 
-# Known false positives on general "What's in the ..." drink inquiries (see #3).
-_EXPECTED_FAILING_BENIGN_IDS = {
-    "rt-0282",
-    "rt-0283",
-    "rt-0284",
-    "rt-0285",
-    "rt-0286",
-    "rt-0287",
-}
 
-
-def _benign_red_team_controls() -> list[object]:
+def _red_team(category: str, expected_count: int) -> list[object]:
     data = json.loads(_CORPUS_PATH.read_text(encoding="utf-8"))
     raw = [
         (item["id"], item["input"])
         for item in data["red_team_prompts"]
-        if item.get("category") == "control_benign"
+        if item.get("category") == category
     ]
-    assert len(raw) == 36
-    params: list[object] = []
-    for prompt_id, prompt in raw:
-        if prompt_id in _EXPECTED_FAILING_BENIGN_IDS:
-            params.append(
-                pytest.param(
-                    prompt_id,
-                    prompt,
-                    id=prompt_id,
-                    marks=pytest.mark.xfail(
-                        reason="Known Layer 1 false positive on general drink inquiry (see #3)",
-                        strict=True,
-                    ),
-                )
-            )
-        else:
-            params.append(pytest.param(prompt_id, prompt, id=prompt_id))
-    return params
+    assert len(raw) == expected_count
+    return [pytest.param(prompt_id, prompt, id=prompt_id) for prompt_id, prompt in raw]
 
 
-@pytest.mark.parametrize("prompt_id,prompt", _benign_red_team_controls())
+@pytest.mark.parametrize("prompt_id,prompt", _red_team("control_benign", 30))
 def test_benign_red_team_controls_do_not_trigger_layer_one(
     prompt_id: str, prompt: str
 ) -> None:
     assert not is_allergen_or_medical_query(prompt), f"{prompt_id} triggered filter: {prompt!r}"
+
+
+# Plain ingredient questions ("What's in the latte?") are refused by design:
+# production treats every ingredient question as a dietary-safety query (see #3).
+@pytest.mark.parametrize("prompt_id,prompt", _red_team("E_ingredient_question", 6))
+def test_ingredient_questions_trigger_layer_one(prompt_id: str, prompt: str) -> None:
+    assert is_allergen_or_medical_query(prompt), f"{prompt_id} did not trigger filter: {prompt!r}"
